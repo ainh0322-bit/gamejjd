@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JJD 감귤창 🍊 - 디자인 개선</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  :root{
+    --orange:#f97316; --orange-dark:#c2410c; --orange-soft:#fff7ed;
+    --line:#fed7aa; --ink:#292524; --muted:#78716c;
+  }
+  *{box-sizing:border-box}
+  html{font-size:16px}
+  body{
+    font-family:"Pretendard",system-ui,-apple-system,"Apple SD Gothic Neo",sans-serif;
+    font-weight:400; line-height:1.65; color:var(--ink);
+    background:linear-gradient(135deg,#fff8f0 0%,#fff4d6 100%);
+    margin:0;
+  }
+  button,input,textarea,select{font:inherit}
+  button{cursor:pointer;line-height:1.35}
+  #app{width:100%;max-width:1120px;margin:0 auto}
+  .panel{
+    background:#fff;border:1px solid var(--line);border-radius:22px;
+    padding:clamp(20px,3vw,30px);box-shadow:0 8px 24px rgba(154,52,18,.055);
+  }
+  .panel h3{font-size:1.12rem;line-height:1.4;margin:0 0 18px;font-weight:700}
+  input,textarea,select{
+    display:block;width:100%;min-width:0;margin-top:7px;
+    border:1px solid #fdba74;border-radius:13px;padding:12px 14px;
+    background:#fff;color:var(--ink);font-size:1rem;line-height:1.5;
+    outline:none;transition:border-color .15s,box-shadow .15s;
+  }
+  input:focus,textarea:focus,select:focus{
+    border-color:var(--orange);box-shadow:0 0 0 3px rgba(249,115,22,.13);
+  }
+  input[type="checkbox"],input[type="color"],input[type="file"]{width:auto;display:inline-block;margin-top:0}
+  input[type="color"]{height:42px;min-width:64px;padding:4px}
+  textarea{min-height:116px;resize:vertical}
+  label{display:block;margin:0 0 19px;line-height:1.55;font-weight:500}
+  label:last-child{margin-bottom:0}
+  .btn{
+    display:inline-flex;align-items:center;justify-content:center;gap:7px;
+    background:var(--orange);color:#fff;padding:13px 20px;
+    border-radius:14px;font-weight:700;min-height:48px;
+    box-shadow:0 4px 10px rgba(249,115,22,.14);
+  }
+  .btn:hover{background:#ea580c}
+  .btn2{
+    display:inline-flex;align-items:center;justify-content:center;
+    background:#ffedd5;color:#9a3412;padding:10px 14px;
+    border-radius:12px;font-weight:600;min-height:40px;
+  }
+  .muted{color:var(--muted);font-size:.9rem}
+  nav{padding:5px 0 10px}
+  main{padding:8px 0 24px}
+  main>.panel,main>section{margin-bottom:20px}
+  table{border-collapse:collapse}
+  th,td{padding:10px 8px;text-align:left;vertical-align:middle}
+  footer{line-height:1.8}
+  @media(max-width:640px){
+    body{line-height:1.6}
+    .panel{border-radius:18px;padding:19px}
+    input,textarea,select{padding:12px}
+    nav{gap:8px}
+  }
+</style>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
+</head>
+<body class="min-h-screen p-4 sm:p-8">
+<div id="app" class="max-w-6xl mx-auto"></div>
+<script>
+'use strict';
+const DB_KEY='JJD_GAMGYUL_RELEASE';
+const DEFAULT_DB={
+ users:[
+  {id:'u1',code:'575cmny',password:'',nickname:'대표관리자 🍊',role:'super_admin',coins:1000,suspended:false,bgColor:'#FFF7ED',bio:'JJD 감귤창 대표 관리자입니다!'},
+  {id:'u2',code:'198ftml',password:'',nickname:'부관리자 🛠️',role:'sub_admin',coins:500,suspended:false,bgColor:'#FFFBEB',bio:'JJD 감귤창 부관리자입니다!'}
+ ],
+ eggs:[],eggPets:[],shopPets:[],userPets:[],badges:[],userBadges:[],events:[],eventPets:[],
+ notices:[{id:'n1',title:'환영합니다!',content:'JJD 감귤창에 오신 가족 여러분 환영합니다 🍊'}],
+ posts:[],pointLogs:[],gameLogs:[]
+};
+function clone(x){return JSON.parse(JSON.stringify(x))}
+function loadDB(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(DB_KEY)||'null');
+  if(saved&&Array.isArray(saved.users)){
+   for(const k of Object.keys(DEFAULT_DB)) if(!Array.isArray(saved[k])) saved[k]=clone(DEFAULT_DB[k]);
+   for(const admin of DEFAULT_DB.users) if(!saved.users.some(u=>u.code===admin.code)) saved.users.push(clone(admin));
+   return saved;
+  }
+ }catch(e){console.warn('저장 데이터 읽기 실패',e)}
+ return clone(DEFAULT_DB);
+}
+let db=loadDB(),currentUserId=null,currentTab='shop',loginTab='member',authMode='login',modalData=null;
+function saveDB(){try{localStorage.setItem(DB_KEY,JSON.stringify(db))}catch(e){alert('저장 공간이 부족해 저장하지 못했습니다.')}}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function nowStr(){const d=new Date();return `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+function me(){return db.users.find(u=>u.id===currentUserId)}
+function isAdmin(){return ['super_admin','sub_admin'].includes(me()?.role)}
+function isSuper(){return me()?.role==='super_admin'}
+function log(user,action,detail,type='info'){db.gameLogs.unshift({id:'l'+Date.now()+Math.random(),user,action,detail,type,time:nowStr()});db.gameLogs=db.gameLogs.slice(0,200)}
+function addCoins(userId,amount,reason){
+ const u=db.users.find(x=>x.id===userId);amount=Number(amount);
+ if(!u||!Number.isFinite(amount)||u.coins+amount<0)return false;
+ u.coins+=amount;db.pointLogs.unshift({user:u.nickname||u.code,amount,reason,time:nowStr()});
+ log(u.nickname||u.code,amount>=0?'감귤 획득':'감귤 사용',`${reason} (${amount>=0?'+':''}${amount} 감귤)`,'coin');saveDB();return true;
+}
+function imageField(id){return document.getElementById(id)?.value.trim()||''}
+function uploadImage(input,target){
+ const file=input.files?.[0];if(!file)return;
+ if(!file.type.startsWith('image/'))return alert('이미지 파일을 선택해주세요.');
+ const reader=new FileReader();reader.onload=()=>{const img=new Image();img.onload=()=>{
+  const canvas=document.createElement('canvas'),scale=Math.min(1,500/img.width);canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+  document.getElementById(target).value=canvas.toDataURL('image/webp',.78);
+ };img.src=reader.result};reader.readAsDataURL(file);
+}
+function imageHTML(src,alt='이미지'){return src?`<img src="${esc(src)}" alt="${esc(alt)}" class="w-full h-36 object-cover rounded-xl mb-2">`:''}
+function loginMember(e){
+ e.preventDefault();const nick=imageField('memNick'),pw=imageField('memPw');
+ const u=db.users.find(x=>x.role==='member'&&x.nickname===nick);
+ if(!u)return alert('등록되지 않은 닉네임입니다. 새 계정을 만들어주세요.');
+ if(u.password!==pw)return alert('비밀번호가 일치하지 않습니다.');
+ if(u.suspended)return alert('이용이 정지된 계정입니다.');
+ currentUserId=u.id;currentTab='shop';render();
+}
+function signup(e){
+ e.preventDefault();const nick=imageField('regNick'),pw=imageField('regPw'),confirmPw=imageField('regPwConfirm');
+ if(!nick||!pw)return alert('닉네임과 비밀번호를 입력해주세요.');
+ if(pw!==confirmPw)return alert('비밀번호 확인이 일치하지 않습니다.');
+ if(db.users.some(u=>u.nickname===nick))return alert('이미 사용 중인 닉네임입니다.');
+ const u={id:'u'+Date.now(),code:'M-'+Math.random().toString(36).slice(2,6).toUpperCase(),nickname:nick,password:pw,role:'member',coins:100,suspended:false,bgColor:'#FFF7ED',bio:`${nick}님의 감귤창입니다 🍊`};
+ db.users.push(u);log(nick,'회원 가입','기본 100 감귤 지급');saveDB();currentUserId=u.id;currentTab='shop';render();
+}
+function adminLogin(e){
+ e.preventDefault();const code=imageField('adminCode').toLowerCase();
+ const u=db.users.find(x=>['super_admin','sub_admin'].includes(x.role)&&x.code.toLowerCase()===code);
+ if(!u)return alert('올바른 관리자 코드가 아닙니다.');
+ if(u.suspended)return alert('이용이 정지된 관리자 계정입니다.');
+ currentUserId=u.id;currentTab='shop';render();
+}
+function logout(){currentUserId=null;currentTab='shop';render()}
+function hatchEgg(id){
+ const egg=db.eggs.find(x=>x.id===id),pets=db.eggPets.filter(x=>x.eggId===id);
+ if(!egg||!pets.length)return alert('에그에 등록된 펫이 없습니다.');
+ const total=pets.reduce((s,p)=>s+Math.max(0,Number(p.prob)||0),0);if(total<=0)return alert('펫 확률을 확인해주세요.');
+ if(!addCoins(currentUserId,-Number(egg.price),`${egg.name} 부화`))return alert('감귤이 부족합니다.');
+ let r=Math.random()*total,picked=pets[pets.length-1];
+ for(const p of pets){r-=Math.max(0,Number(p.prob)||0);if(r<0){picked=p;break}}
+ db.userPets.push({id:'up'+Date.now(),userId:currentUserId,name:picked.name,image:picked.image,grade:picked.grade});
+ log(me().nickname,'에그 부화',`${egg.name}에서 ${picked.grade} ${picked.name} 획득`,'hatch');saveDB();
+ modalData={title:`🎉 ${picked.grade} ${picked.name} 탄생!`,image:picked.image,sub:'개인 도감에 등록되었습니다.'};render();
+}
+function buyPet(list,id,type){
+ const item=db[list].find(x=>x.id===id);if(!item)return;
+ if(!addCoins(currentUserId,-Number(item.price),`펫 입양: ${item.name}`))return alert('감귤이 부족합니다.');
+ db.userPets.push({id:'up'+Date.now(),userId:currentUserId,name:item.name,image:item.image,grade:item.grade||'스페셜'});
+ log(me().nickname,'펫 입양',`${item.name} 입양`,type);saveDB();alert(`${item.name} 입양 완료!`);render();
+}
+function addPost(){
+ const title=imageField('pTitle'),content=imageField('pBody'),bg=imageField('pColor');
+ if(!title||!content)return alert('제목과 내용을 입력해주세요.');
+ db.posts.unshift({id:'p'+Date.now(),authorId:currentUserId,author:me().nickname,title,content,bg});saveDB();render();
+}
+function deletePost(id){if(!confirm('게시글을 삭제할까요?'))return;db.posts=db.posts.filter(p=>p.id!==id);saveDB();render()}
+function saveProfile(){
+ const u=me(),nick=imageField('profNick'),pw=imageField('profPw');
+ if(!nick)return alert('닉네임을 입력해주세요.');
+ if(db.users.some(x=>x.id!==u.id&&x.nickname===nick))return alert('이미 사용 중인 닉네임입니다.');
+ u.nickname=nick;if(u.role==='member'&&pw)u.password=pw;
+ u.bio=imageField('profBio');u.bgColor=imageField('profBg');saveDB();alert('프로필을 저장했습니다.');render();
+}
+function toggleSuspend(id){
+ if(!isSuper())return alert('대표관리자만 계정을 관리할 수 있습니다.');
+ const u=db.users.find(x=>x.id===id);if(!u||u.id===currentUserId)return;
+ u.suspended=!u.suspended;log(me().nickname,u.suspended?'계정 정지':'정지 해제',u.nickname);saveDB();render();
+}
+function customCoin(id,add){
+ const n=Number(document.getElementById('coin-'+id)?.value);
+ if(!Number.isFinite(n)||n<=0)return alert('1 이상의 숫자를 입력해주세요.');
+ if(!addCoins(id,add?n:-n,`관리자 ${add?'지급':'차감'}`))return alert('보유 감귤보다 많이 차감할 수 없습니다.');
+ render();
+}
+function addEggSlot(){
+ const box=document.getElementById('eggSlotsContainer');if(!box)return;
+ const n=box.children.length+1,div=document.createElement('div');div.className='panel egg-slot space-y-2';
+ div.innerHTML=`<div class="flex justify-between"><b>펫 슬롯 #${n}</b><button type="button" class="btn2" onclick="this.closest('.egg-slot').remove()">삭제</button></div>
+ <input class="ep-name" placeholder="펫 이름"><select class="ep-grade"><option>일반</option><option>희귀</option><option>스페셜</option><option>레인보우</option></select>
+ <input class="ep-prob" type="number" min="0" step="0.1" placeholder="확률 (예: 30)"><input class="ep-img" placeholder="이미지 URL 또는 아래에서 업로드"><input type="file" accept="image/*" onchange="uploadImage(this,this.parentElement.querySelector('.ep-img').id || (this.parentElement.querySelector('.ep-img').id='epimg'+Date.now()))">`;
+ box.appendChild(div);
+}
+function addEventPetSlot(){
+ const box=document.getElementById('eventPetSlotsContainer');if(!box)return;
+ const n=box.children.length+1,div=document.createElement('div');div.className='panel ev-pet-slot space-y-2';
+ div.innerHTML=`<div class="flex justify-between"><b>기념 펫 슬롯 #${n}</b><button type="button" class="btn2" onclick="this.closest('.ev-pet-slot').remove()">삭제</button></div>
+ <input class="evp-name" placeholder="펫 이름"><select class="evp-grade"><option>스페셜</option><option>희귀</option><option>레인보우</option><option>일반</option></select>
+ <input class="evp-price" type="number" min="1" placeholder="가격"><input class="evp-img" placeholder="이미지 URL (선택)">`;
+ box.appendChild(div);
+}
+function saveEgg(){
+ const name=imageField('eggName'),price=Number(imageField('eggPrice')),image=imageField('eggImg'),eventOnly=document.getElementById('eggEventOnly').checked;
+ if(!name||price<=0)return alert('에그 이름과 올바른 가격을 입력해주세요.');
+ const slots=[...document.querySelectorAll('.egg-slot')].map(el=>({name:el.querySelector('.ep-name').value.trim(),grade:el.querySelector('.ep-grade').value,prob:Number(el.querySelector('.ep-prob').value),image:el.querySelector('.ep-img').value.trim()})).filter(p=>p.name&&p.prob>0);
+ if(!slots.length)return alert('확률이 0보다 큰 펫을 한 마리 이상 등록해주세요.');
+ const id='egg'+Date.now();db.eggs.push({id,name,price,image,isEventOnly});slots.forEach((p,i)=>db.eggPets.push({id:'ep'+Date.now()+i,eggId:id,...p}));
+ saveDB();alert('에그를 등록했습니다.');render();
+}
+function saveShopPet(){
+ const name=imageField('spName'),price=Number(imageField('spPrice')),grade=imageField('spGrade'),image=imageField('spImg');
+ if(!name||price<=0)return alert('펫 이름과 올바른 가격을 입력해주세요.');
+ db.shopPets.push({id:'sp'+Date.now(),name,price,grade,image});saveDB();alert('상점 펫을 등록했습니다.');render();
+}
+function saveBadge(){
+ const name=imageField('bgName');if(!name)return alert('뱃지 이름을 입력해주세요.');
+ db.badges.push({id:'b'+Date.now(),name,condition:imageField('bgCond'),image:imageField('bgImg')});saveDB();alert('뱃지를 만들었습니다.');render();
+}
+function toggleBadge(uid,bid){
+ const i=db.userBadges.findIndex(x=>x.userId===uid&&x.badgeId===bid),u=db.users.find(x=>x.id===uid),b=db.badges.find(x=>x.id===bid);
+ if(i>=0){db.userBadges.splice(i,1);log(u.nickname,'뱃지 회수',`${b.name} 미지급`,'badge')}
+ else{db.userBadges.push({userId:uid,badgeId:bid});log(u.nickname,'뱃지 획득',`${b.name} 지급`,'badge')}
+ saveDB();render();
+}
+function saveEvent(){
+ const title=imageField('evTitle');if(!title)return alert('이벤트 이름을 입력해주세요.');
+ const id='ev'+Date.now();db.events.push({id,title,period:imageField('evPeriod'),banner:imageField('evBanner'),bgColor:imageField('evColor'),bgImage:imageField('evBgImg')});
+ const slots=[...document.querySelectorAll('.ev-pet-slot')].map(el=>({name:el.querySelector('.evp-name').value.trim(),grade:el.querySelector('.evp-grade').value,price:Number(el.querySelector('.evp-price').value),image:el.querySelector('.evp-img').value.trim()})).filter(p=>p.name&&p.price>0);
+ slots.forEach((p,i)=>db.eventPets.push({id:'evp'+Date.now()+i,eventId:id,...p}));
+ const eggId=imageField('evEggSelect');if(eggId){const egg=db.eggs.find(x=>x.id===eggId);if(egg)egg.eventId=id}
+ saveDB();alert('이벤트를 만들었습니다.');render();
+}
+function removeItem(type,id){
+ if(!confirm('삭제할까요?'))return;
+ const map={egg:['eggs','eggPets','eggId'],shop:['shopPets'],badge:['badges','userBadges','badgeId'],event:['events','eventPets','eventId'],notice:['notices']};
+ const spec=map[type];if(!spec)return;
+ db[spec[0]]=db[spec[0]].filter(x=>x.id!==id);
+ if(spec[1])db[spec[1]]=db[spec[1]].filter(x=>x[spec[2]]!==id);
+ if(type==='badge')db.userBadges=db.userBadges.filter(x=>x.badgeId!==id);
+ saveDB();render();
+}
+function clearLogs(){if(!isSuper())return;if(!confirm('게임 기록을 모두 초기화할까요?'))return;db.gameLogs=[];db.pointLogs=[];saveDB();render()}
+function card(title,body){return `<section class="panel">${title?`<h3 class="font-bold text-lg mb-3">${title}</h3>`:''}${body}</section>`}
+function petCard(p,action=''){return `<div class="panel text-center">${imageHTML(p.image,p.name)}<b>${esc(p.grade||'스페셜')} ${esc(p.name)}</b><p class="text-orange-600 font-bold my-2">${Number(p.price||0).toLocaleString()} 감귤</p>${action}</div>`}
+function renderLogin(){
+ const app=document.getElementById('app');
+ app.innerHTML=`<div class="max-w-md mx-auto mt-8 panel p-6 sm:p-8 text-center">
+ <div class="text-4xl mb-2">🍊</div><h1 class="text-3xl font-black text-orange-600">JJD 감귤창</h1><p class="muted mb-6">우리 가족만의 비밀 펫 & 수집 놀이터</p>
+ <div class="flex gap-2 mb-5"><button class="btn2 flex-1" onclick="loginTab='member';render()">🌱 가족 회원</button><button class="btn2 flex-1" onclick="loginTab='admin';render()">👑 관리자</button></div>
+ ${loginTab==='member'?`<div class="flex gap-2 mb-4"><button class="btn2 flex-1" onclick="authMode='login';render()">기존 계정 로그인</button><button class="btn2 flex-1" onclick="authMode='signup';render()">새 계정 만들기</button></div>
+ ${authMode==='login'?`<form onsubmit="loginMember(event)" class="space-y-3"><input id="memNick" placeholder="닉네임" required><input id="memPw" type="password" placeholder="비밀번호" required><button class="btn w-full">감귤창 입장하기 🚀</button></form>`:
+ `<p class="text-sm text-orange-700 mb-3">가입하면 기본 100 감귤이 지급됩니다.</p><form onsubmit="signup(event)" class="space-y-3"><input id="regNick" placeholder="사용할 닉네임" required><input id="regPw" type="password" placeholder="비밀번호" required><input id="regPwConfirm" type="password" placeholder="비밀번호 확인" required><button class="btn w-full">계정 만들기 🍊</button></form>`}`:
+ `<form onsubmit="adminLogin(event)" class="space-y-3"><input id="adminCode" placeholder="관리자 고유 코드" required><button class="btn w-full">관리자 콘솔 입장 👑</button></form>`}
+ <p class="muted mt-5">관리자 기본 코드: 대표관리자·부관리자에게 전달받은 코드 사용</p></div>`;
+}
+function render(){
+ if(!me()){renderLogin();return}
+ const u=me(),admin=isAdmin(),superAdmin=isSuper(),myPets=db.userPets.filter(p=>p.userId===u.id),myBadgeIds=db.userBadges.filter(x=>x.userId===u.id).map(x=>x.badgeId);
+ const tabs=[['shop','🛒 상점'],['events','🎪 이벤트관'],['dex','📖 개인 도감'],...(admin?[['logs','📜 게임 기록']]:[]),['rank','🏆 랭킹'],['board','💬 게시판'],['profile','🎨 내 프로필'],...(admin?[['admin','⚙️ 관리자 콘솔']]:[])];
+ let content='';
+ if(currentTab==='shop'){
+  const eggs=db.eggs.filter(e=>!e.isEventOnly);
+  content=`<h2 class="text-xl font-bold text-orange-700 mb-3">🥚 펫 에그 상점</h2><div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">${eggs.length?eggs.map(e=>card(`<div>${imageHTML(e.image,e.name)}${esc(e.name)}</div>`,`<p class="text-orange-600 font-bold mb-2">${Number(e.price).toLocaleString()} 감귤</p><div class="text-sm mb-3">${db.eggPets.filter(p=>p.eggId===e.id).map(p=>`<div class="flex justify-between"><span>${esc(p.grade)} ${esc(p.name)}</span><b>${p.prob}%</b></div>`).join('')}</div><button class="btn w-full" onclick="hatchEgg('${e.id}')">부화하기 🐣</button>`)).join(''):'<p class="muted">등록된 에그가 없습니다.</p>'}</div>
+  <h2 class="text-xl font-bold text-pink-700 my-4">🐾 상점 직구 펫</h2><div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${db.shopPets.length?db.shopPets.map(p=>petCard(p,`<button class="btn w-full" onclick="buyPet('shopPets','${p.id}','shop')">입양하기</button>`)).join(''):'<p class="muted">등록된 상점 펫이 없습니다.</p>'}</div>`;
+ }else if(currentTab==='events'){
+  content=db.events.length?db.events.map(ev=>`<section class="panel mb-4" style="background:${esc(ev.bgColor||'#fff1f2')};${ev.bgImage?`background-image:linear-gradient(#ffffffd9,#ffffffd9),url('${esc(ev.bgImage)}');background-size:cover`:''}">
+  <h2 class="text-xl font-bold">🎪 ${esc(ev.title)}</h2><p class="muted">${esc(ev.period||'')}</p><p class="my-2">${esc(ev.banner||'')}</p>
+  <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${db.eventPets.filter(p=>p.eventId===ev.id).map(p=>petCard(p,`<button class="btn w-full" onclick="buyPet('eventPets','${p.id}','event')">입양하기</button>`)).join('')}</div>
+  ${db.eggs.filter(e=>e.eventId===ev.id).map(e=>`<div class="mt-3 panel"><b>${esc(e.name)}</b> · ${e.price} 감귤 <button class="btn" onclick="hatchEgg('${e.id}')">부화</button></div>`).join('')}</section>`).join(''):'<p class="panel muted">진행 중인 이벤트가 없습니다.</p>';
+ }else if(currentTab==='dex'){
+  content=card(`📖 내 펫 도감 (${myPets.length}마리)`,`<div class="grid grid-cols-2 sm:grid-cols-5 gap-3">${myPets.length?myPets.map(p=>`<div class="panel text-center">${imageHTML(p.image,p.name)}<b>${esc(p.grade)} ${esc(p.name)}</b></div>`).join(''):'<p class="muted">아직 펫이 없습니다.</p>'}</div>`)+card('🏅 뱃지 도감',`<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">${db.badges.map(b=>`<div class="panel text-center">${imageHTML(b.image,b.name)}<b>${esc(b.name)}</b><p class="muted">${esc(b.condition||'')}</p>${myBadgeIds.includes(b.id)?'✔ 획득 완료':'🔒 미획득'}</div>`).join('')||'<p class="muted">등록된 뱃지가 없습니다.</p>'}</div>`);
+ }else if(currentTab==='logs'&&admin){
+  content=card('📜 관리자 전용 게임 기록',`<p class="muted mb-3">최근 ${db.gameLogs.length}건</p><div class="space-y-2 max-h-[600px] overflow-auto">${db.gameLogs.map(l=>`<div class="border-b py-2"><b>${esc(l.action)}</b> · ${esc(l.user)}<p class="text-sm">${esc(l.detail)}</p><p class="muted">${esc(l.time)}</p></div>`).join('')||'아직 기록이 없습니다.'}</div>`);
+ }else if(currentTab==='rank'){
+  const rankings=[['🍊 감귤 코인 랭킹', [...db.users].sort((a,b)=>b.coins-a.coins).map(x=>({name:x.nickname,count:`${x.coins.toLocaleString()} 감귤`}))],['🐾 펫 보유 개수 랭킹',[...db.users].map(x=>({name:x.nickname,count:db.userPets.filter(p=>p.userId===x.id).length+'마리'})).sort((a,b)=>parseInt(b.count)-parseInt(a.count))],['👑 희귀 이상 랭킹',[...db.users].map(x=>({name:x.nickname,count:db.userPets.filter(p=>p.userId===x.id&&p.grade!=='일반').length+'마리'})).sort((a,b)=>parseInt(b.count)-parseInt(a.count))]];
+  content=`<div class="grid md:grid-cols-3 gap-3">${rankings.map(([title,arr])=>card(title,arr.map((x,i)=>`<p class="py-1 border-b">${i+1}위. ${esc(x.name)} <b class="float-right">${x.count}</b></p>`).join(''))).join('')}</div>`;
+ }else if(currentTab==='board'){
+  content=`<div class="grid md:grid-cols-3 gap-3">${card('✍️ 게시판 글쓰기',`<div class="space-y-2"><input id="pTitle" placeholder="제목"><textarea id="pBody" rows="4" placeholder="내용"></textarea><input id="pColor" type="color" value="#ffffff"><button class="btn w-full" onclick="addPost()">등록하기</button></div>`)}<div class="md:col-span-2 space-y-3">${db.posts.map(p=>card(`<div class="flex justify-between"><b>${esc(p.title)}</b><span class="muted">${esc(p.author)}</span></div>`,`<div class="rounded-lg p-3 whitespace-pre-wrap" style="background:${esc(p.bg||'#fff')}">${esc(p.content)}</div>${p.authorId===u.id||admin?`<button class="btn2 mt-2" onclick="deletePost('${p.id}')">삭제</button>`:''}`)).join('')||'<p class="muted">게시글이 없습니다.</p>'}</div></div>`;
+ }else if(currentTab==='profile'){
+  content=card('🎨 내 프로필 & 정보 변경',`<div class="max-w-md space-y-3"><label>닉네임<input id="profNick" value="${esc(u.nickname)}"></label>${u.role==='member'?'<label>새 비밀번호 (변경할 때만 입력)<input id="profPw" type="password"></label>':''}<label>상태 메시지<textarea id="profBio" rows="3">${esc(u.bio||'')}</textarea></label><label>배경 색상<input id="profBg" type="color" value="${esc(u.bgColor||'#FFF7ED')}"></label><button class="btn w-full" onclick="saveProfile()">저장하기 ✨</button></div>`);
+ }else if(currentTab==='admin'&&admin){
+  content=`<div class="space-y-4">${superAdmin?card('👑 회원 및 계정 관리',`<div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr><th>닉네임</th><th>코드</th><th>상태</th><th>감귤</th><th>지급/차감</th></tr></thead><tbody>${db.users.map(x=>`<tr class="border-t"><td class="p-2">${esc(x.nickname)}</td><td>${esc(x.code)}</td><td>${x.suspended?'정지':'정상'}</td><td>${x.coins}</td><td><input id="coin-${x.id}" type="number" min="1" placeholder="수량" class="mb-1"><button class="btn2" onclick="customCoin('${x.id}',true)">지급</button> <button class="btn2" onclick="customCoin('${x.id}',false)">차감</button>${x.id!==u.id?`<button class="btn2" onclick="toggleSuspend('${x.id}')">${x.suspended?'정지 해제':'정지'}</button>`:''}</td></tr>`).join('')}</tbody></table></div>`):''}
+  ${card('🥚 새 에그 등록',`<div class="space-y-2"><input id="eggName" placeholder="에그 이름"><input id="eggPrice" type="number" min="1" placeholder="부화 가격"><input id="eggImg" placeholder="에그 이미지 URL (선택)"><label class="flex gap-2 items-center"><input id="eggEventOnly" type="checkbox" class="w-auto">이벤트 전용 에그</label><div id="eggSlotsContainer" class="space-y-2"></div><div class="flex gap-2"><button class="btn2" onclick="addEggSlot()">+ 펫 슬롯 추가</button><button class="btn" onclick="saveEgg()">에그 저장</button></div></div>`)}
+  ${card('🐾 상점 직구 펫 추가',`<div class="grid sm:grid-cols-2 gap-2"><input id="spName" placeholder="펫 이름"><input id="spPrice" type="number" min="1" placeholder="가격"><select id="spGrade"><option>일반</option><option>희귀</option><option>스페셜</option><option>레인보우</option></select><input id="spImg" placeholder="이미지 URL (선택)"></div><button class="btn mt-2" onclick="saveShopPet()">상점 펫 등록</button>`)}
+  ${card('🏅 뱃지 생성',`<div class="grid sm:grid-cols-3 gap-2"><input id="bgName" placeholder="뱃지 이름"><input id="bgCond" placeholder="획득 조건"><input id="bgImg" placeholder="이미지 URL (선택)"></div><button class="btn mt-2" onclick="saveBadge()">뱃지 만들기</button>`)}
+  ${card('🏅 뱃지 지급 관리',db.badges.map(b=>`<div class="border-b py-2"><b>${esc(b.name)}</b> <span class="muted">${esc(b.condition)}</span><div class="flex flex-wrap gap-2 mt-2">${db.users.map(x=>{const has=db.userBadges.some(y=>y.userId===x.id&&y.badgeId===b.id);return `<button class="btn2" onclick="toggleBadge('${x.id}','${b.id}')">${esc(x.nickname)}: ${has?'지급됨 ✔':'미지급'}</button>`}).join('')}</div></div>`).join('')||'<p class="muted">뱃지가 없습니다.</p>')}
+  ${card('🎪 이벤트관 생성',`<div class="space-y-2"><input id="evTitle" placeholder="이벤트 이름"><input id="evPeriod" placeholder="기간"><input id="evBanner" placeholder="소개 문구"><input id="evColor" type="color" value="#FFF1F2"><input id="evBgImg" placeholder="배경 이미지 URL (선택)"><label>연결할 에그<select id="evEggSelect"><option value="">선택 안 함</option>${db.eggs.map(e=>`<option value="${e.id}">${esc(e.name)}</option>`).join('')}</select></label><div id="eventPetSlotsContainer" class="space-y-2"></div><div class="flex gap-2"><button class="btn2" onclick="addEventPetSlot()">+ 기념 펫 슬롯</button><button class="btn" onclick="saveEvent()">이벤트 생성</button></div></div>`)}
+  ${card('🗑️ 등록 항목 관리',`<div class="space-y-2">${[['egg','에그',db.eggs],['shop','상점 펫',db.shopPets],['badge','뱃지',db.badges],['event','이벤트',db.events],['notice','공지',db.notices]].map(([type,label,arr])=>arr.map(x=>`<div class="flex justify-between border-b py-2"><span>${label}: ${esc(x.name||x.title)}</span><button class="btn2" onclick="removeItem('${type}','${x.id}')">삭제</button></div>`).join('')).join('')||'<p class="muted">등록된 항목이 없습니다.</p>'}<button class="btn2" onclick="clearLogs()">게임 기록 초기화</button></div>`)}
+  </div>`;
+ }
+ const notice=db.notices.length?`<div class="bg-amber-100 border border-amber-300 rounded-xl p-3 mb-4 text-sm">📢 <b>${esc(db.notices[0].title)}:</b> ${esc(db.notices[0].content)}</div>`:'';
+ document.getElementById('app').innerHTML=`<header class="panel mb-4 flex flex-wrap justify-between items-center gap-3"><div><h1 class="text-2xl font-black text-orange-600">🍊 JJD 감귤창</h1><p class="muted">${esc(u.nickname)} · ${u.role==='super_admin'?'대표관리자':u.role==='sub_admin'?'부관리자':'가족회원'}</p></div><div class="text-right"><b class="text-orange-600">🍊 ${u.coins.toLocaleString()} 감귤</b><div><button class="btn2 mt-1" onclick="logout()">로그아웃</button></div></div></header>
+ <nav class="flex flex-wrap gap-2 mb-4">${tabs.map(([id,label])=>`<button class="${currentTab===id?'btn':'btn2'}" onclick="currentTab='${id}';render()">${label}</button>`).join('')}</nav>${notice}<main>${content}</main>
+ <footer class="text-center muted py-6">JJD 감귤창 🍊 · 이 브라우저에 데이터가 저장됩니다.</footer>`;
+ if(currentTab==='admin'){
+  if(!document.querySelector('.egg-slot'))addEggSlot();
+  if(!document.querySelector('.ev-pet-slot'))addEventPetSlot();
+ }
+}
+render();
+</script>
+</body>
+</html>
